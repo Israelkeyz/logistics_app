@@ -52,6 +52,19 @@ app.use("/api/hubs", hubRouter);
 app.use("/api/users", userRouter);
 app.use("/api/admin", adminRouter);
 
+// Root welcome route (prevents 404 when opening the base backend URL in a browser)
+app.get("/", (req, res) => {
+  return res.success(
+    {
+      service: "NaijaDrop Logistics API",
+      status: "UP",
+      healthEndpoint: "/api/health",
+      timestamp: new Date().toISOString(),
+    },
+    "NaijaDrop Logistics Backend API is running",
+  );
+});
+
 // Health check route
 app.get("/api/health", (req, res) => {
   return res.success(
