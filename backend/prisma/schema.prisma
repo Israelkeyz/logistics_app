@@ -1,0 +1,156 @@
+// prisma/schema.prisma
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  CUSTOMER
+  MERCHANT
+  DELIVERY_AGENT
+  HUB_ADMIN
+  SUPER_ADMIN
+}
+
+enum VehicleType {
+  MOTORCYCLE
+  VAN
+  CAR
+  TRUCK
+}
+
+enum ShipmentStatus {
+  DRAFT_ESTIMATE
+  PENDING_PAYMENT
+  PAID_AT_ORIGIN
+  ASSIGNED_TO_LINEHAUL
+  IN_TRANSIT_TO_HUB_B
+  ARRIVED_HUB_B
+  ASSIGNED_TO_DELIVERY_AGENT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  POS
+  ONLINE_PAYSTACK
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id              String        @id @default(uuid())
+  name            String
+  email           String        @unique
+  phone           String        @unique
+  passwordHash    String
+  role            Role          @default(CUSTOMER)
+  isEmailVerified Boolean       @default(false)
+  avatarUrl       String?
+  
+  managedHubId    String?
+  managedHub      DispatchPoint? @relation("HubAdminAssignment", fields: [managedHubId], references: [id])
+
+  vehicleTypes    VehicleType[]
+  agentHubId      String?
+  agentHub        DispatchPoint? @relation("AgentHub", fields: [agentHubId], references: [id])
+
+  sentShipments     Shipment[]  @relation("SenderRelation")
+  drivenShipments   Shipment[]  @relation("DriverRelation")
+  
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([role])
+  @@index([email])
+}
+
+model DispatchPoint {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  city        String
+  state       String   @unique
+  address     String
+  latitude    Float    @default(6.5244)  // Added latitude
+  longitude   Float    @default(3.3792)  // Added longitude
+  isActive    Boolean  @default(true)
+  
+  hubAdmins   User[]   @relation("HubAdminAssignment")
+  agents      User[]   @relation("AgentHub")
+  
+  originShipments      Shipment[] @relation("OriginHub")
+  destinationShipments Shipment[] @relation("DestinationHub")
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PricingRule {
+  id             String   @id @default(uuid())
+  baseFee        Float    @default(1500.0)
+  perKgRate      Float    @default(250.0)
+  perKmRate      Float    @default(50.0)
+  itemTypeMultipliers Json
+  updatedAt      DateTime @updatedAt
+}
+
+model Shipment {
+  id                String         @id @default(uuid())
+  trackingCode      String         @unique
+  deliveryCode      String?                
+  
+  senderId          String?
+  sender            User?          @relation("SenderRelation", fields: [senderId], references: [id])
+  senderName        String
+  senderPhone       String
+  senderEmail       String
+
+  recipientName     String
+  recipientPhone    String
+  recipientEmail    String
+  recipientAddress  String
+  isHomeDelivery    Boolean        @default(true)
+  homeDeliveryFee   Float          @default(0.0) // Added home delivery fee
+
+  originHubId       String
+  originHub         DispatchPoint  @relation("OriginHub", fields: [originHubId], references: [id])
+  destinationHubId  String?
+  destinationHub    DispatchPoint? @relation("DestinationHub", fields: [destinationHubId], references: [id])
+
+  itemDescription   String
+  itemType          String         @default("GENERAL")
+  weightKg          Float
+  quantity          Int            @default(1)
+  estimatedDistanceKm Float        @default(0.0)
+
+  subtotalAmount    Float
+  discountPercent   Int            @default(0)
+  finalAmount       Float
+  paymentMethod     PaymentMethod?
+  paymentStatus     PaymentStatus  @default(PENDING)
+  paystackReference String?        @unique
+
+  status            ShipmentStatus @default(PENDING_PAYMENT)
+  linehaulDriverId  String?
+  linehaulDriver    User?          @relation("DriverRelation", fields: [linehaulDriverId], references: [id])
+  lastMileAgentId   String?
+
+  deliveredAt       DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([trackingCode])
+  @@index([deliveryCode])
+  @@index([originHubId])
+  @@index([destinationHubId])
+}

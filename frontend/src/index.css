@@ -1,0 +1,52 @@
+/* src/index.css - Tailwind CSS v4 @theme color system and class-based Night Mode */
+@import "tailwindcss";
+
+/* Enable class-based dark mode via .dark on <html> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Brand Colors (Emerald Logistics Palette) */
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-500: #10b981;
+  --color-brand-600: #059669;
+  --color-brand-700: #047857;
+  --color-brand-900: #064e3b;
+
+  /* Accent Colors (Amber/Gold for Transit & Alerts) */
+  --color-accent-500: #f59e0b;
+  --color-accent-600: #d97706;
+
+  /* Surface & Neutral Tokens */
+  --color-surface-light: #ffffff;
+  --color-surface-muted: #f8fafc;
+  --color-sidebar-light: #e2e8f0; /* Darker than surface-muted (#f8fafc) in light mode */
+  --color-surface-dark: #0f172a;
+  /* --color-sidebar-dark: #070d19; */
+  --color-sidebar-dark: #0f172a;
+  --color-card-dark: #1e293b;
+  --color-border-light: #cbd5e1;
+  --color-border-dark: #334155;
+}
+
+/* Base defaults for smooth light/night mode transitions */
+@layer base {
+  body {
+    @apply bg-surface-muted text-slate-900 antialiased transition-colors duration-200 dark:bg-surface-dark dark:text-slate-100;
+  }
+
+  /* Consistent Night Mode styling for all form controls across the application */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="tel"],
+  select,
+  textarea {
+    @apply w-full rounded-lg border border-border-light bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 shadow-xs transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none dark:border-border-dark dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-brand-500;
+  }
+
+  label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300;
+  }
+}
