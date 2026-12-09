@@ -1,0 +1,242 @@
+
+/---------------------- FT-2 -------------------/
+Now that prisma generate and npm run db:seed have populated your dispatch hubs with latitude and longitude coordinates, you can test both endpoints without having to pass estimatedDistanceKm manually—the Haversine distance calculator will compute it automatically between your origin and destination hubs.
+
+Step 1: Get Your Hub IDs & Admin JWT Token
+Fetch your seeded Dispatch Points (via Prisma Studio or a quick DB check / your hubs endpoint):
+
+Bash
+npx prisma studio
+Open the DispatchPoint table and copy the id for two hubs—for example, Lagos Hub (originHubId) and Abuja Central Hub (destinationHubId).
+
+Log in as Super Admin to get your token:
+
+Method & URL: POST http://localhost:5000/api/auth/login
+
+Headers: Content-Type: application/json
+
+Body:
+
+JSON
+{
+  "email": "superadmin@logistics.ng",
+  "password": "SuperAdmin@123"
+}
+Copy data.token from the response.
+
+(Optional) Register a test customer if you want to verify automatic senderId linking on the waybill:
+
+Method & URL: POST http://localhost:5000/api/auth/register
+
+Body:
+
+JSON
+{
+  "name": "Amina Yusuf",
+  "email": "amina.test@example.com",
+  "phone": "08099887766",
+  "password": "Password@123",
+  "role": "CUSTOMER"
+}
+Step 2: Test the Shipping Estimate (POST /api/shipments/estimate)
+Notice we omit estimatedDistanceKm so the backend calculates the straight-line Haversine distance between originHubId and destinationHubId automatically.
+
+Method & URL: POST http://localhost:5000/api/shipments/estimate
+
+Headers: Content-Type: application/json
+
+Body:
+
+JSON
+{
+  "originHubId": "<LAGOS_HUB_ID>",
+  "destinationHubId": "<ABUJA_HUB_ID>",
+  "weightKg": 4,
+  "itemType": "ELECTRONICS",
+  "homeDeliveryFee": 1500
+}
+What to check in the response:
+estimatedDistanceKm: Automatically calculated (~530–540 km for Lagos to Abuja via Haversine).
+
+discountPercent: 0 (customers cannot apply hub discounts on estimates).
+
+breakdown: Shows baseFee, weightCost, distanceCost, homeDeliveryFee, and multiplier (1.4 for ELECTRONICS).
+
+finalAmount: Matches (baseFee + weightCost + distanceCost) * multiplier + homeDeliveryFee.
+
+Redis check: If Redis is running, estimateId is cached under estimate:<estimateId> for 24 hours; if Redis is offline, the endpoint still succeeds gracefully.
+
+Step 3: Test Official Waybill Generation (POST /api/shipments)
+Now test generating a real waybill using a registered sender's email (senderId should populate automatically), automatic hub-to-hub distance calculation, homeDeliveryFee, and a hub discountPercent (0, 10, 20, 30, or 40).
+
+Method & URL: POST http://localhost:5000/api/shipments
+
+Headers:
+
+Content-Type: application/json
+
+Authorization: Bearer <YOUR_JWT_TOKEN>
+
+Body:
+
+JSON
+{
+  "senderName": "Amina Yusuf",
+  "senderPhone": "08099887766",
+  "senderEmail": "amina.test@example.com",
+  "recipientName": "Tunde Adeyemi",
+  "recipientPhone": "08055443322",
+  "recipientEmail": "tunde.recipient@example.com",
+  "recipientAddress": "14 Wuse II, Abuja",
+  "isHomeDelivery": true,
+  "homeDeliveryFee": 2000,
+  "originHubId": "<LAGOS_HUB_ID>",
+  "destinationHubId": "<ABUJA_HUB_ID>",
+  "itemDescription": "Laptop and charger in padded box",
+  "itemType": "ELECTRONICS",
+  "weightKg": 3.2,
+  "quantity": 1,
+  "discountPercent": 10
+}
+What to check in the response:
+shipment.senderId: Non-null UUID matching amina.test@example.com (and shipment.sender object returned). If you use an unregistered email instead, senderId should be null.
+
+shipment.estimatedDistanceKm: Automatically computed from the two hubs' coordinates.
+
+shipment.homeDeliveryFee: 2000.
+
+shipment.discountPercent: 10, with finalAmount reduced by 10% from subtotalAmount.
+
+shipment.trackingCode & shipment.deliveryCode: Generated automatically (TRK-... and a 6-digit PIN), with initial status set to "PENDING_PAYMENT".
+
+Step 4: Verify Public Tracking (GET /api/shipments/track/:trackingCode)
+Copy the trackingCode returned in Step 3 and call:
+
+Method & URL: GET http://localhost:5000/api/shipments/track/TRK-XXXXXXX
+
+Confirm that the waybill details appear and that the sensitive 6-digit deliveryCode is not exposed in the public tracking response.
+
+
+/---------------------- FT-3 -------------------/
+
+3. Test Your Already-Paid Transaction Right Now
+Take the reference you got from Test 2 (e.g. PAY-TRK-XXXXXXX-173...) and call:
+
+GET http://localhost:5000/api/shipments/pay/verify/<YOUR_PAYSTACK_REFERENCE>
+
+Because you already completed payment in the browser, Paystack's verify endpoint will return status: "success", and your backend will immediately update paymentStatus to "PAID" and status to "PAID_AT_ORIGIN".
+
+(Optional for Webhook testing on localhost later: If you want Paystack webhooks to hit your local machine automatically in real time, install ngrok, run ngrok http 5000, and paste https://<your-ngrok-id>.ngrok-free.app/api/webhooks/paystack into your Paystack Dashboard under Settings -> API Keys & Webhooks.)
+
+Fix 2: Make Brevo Emails Actually Arrive in Gmail
+Verify your Sender Email in Brevo:
+
+Log in to your Brevo dashboard.
+
+Go to Your Name (top right) -> Senders, Domains & Dedicated IPs -> Senders.
+
+Add a real email address you own (for example, the Gmail address you signed up to Brevo with) and click the verification link Brevo sends to it.
+
+Update .env to use that exact verified email:
+
+Code snippet
+BREVO_SENDER_EMAIL="your-verified-email@gmail.com"
+BREVO_SENDER_NAME="NaijaDrop Logistics"
+(Make sure BREVO_SENDER_EMAIL is not noreply@yourdomain.com unless you actually own and authenticated yourdomain.com with SPF/DKIM records in Brevo.)
+
+Check Brevo Logs & Spam:
+
+Restart nodemon after editing .env (rs in terminal) so dotenv reloads the new sender address.
+
+In Brevo, open Transactional -> Logs (or Statistics) to confirm the email status changes from Blocked / Bounced to Delivered, and check your Gmail Spam / Promotions tab on the first send.
+
+
+
+---------------- FT-4
+
+How to Test Phase 3B
+1. Public Dispatch Hubs (GET /api/hubs)
+GET http://localhost:5000/api/hubs
+
+Expected: Returns all active Dispatch Points (Lagos Hub, Abuja Central Hub, Port Harcourt Hub, Makurdi Hub, Kano Hub) with their latitude and longitude.
+
+2. Role Promotion & Hub Assignment (PATCH /api/users/:id/role)
+Register a normal CUSTOMER via POST /api/auth/register.
+
+Promote to HUB_ADMIN (Super Admin only):
+
+PATCH http://localhost:5000/api/users/<CUSTOMER_ID>/role
+
+Headers: Authorization: Bearer <SUPER_ADMIN_TOKEN>, Content-Type: application/json
+
+Body:
+
+JSON
+{
+  "role": "HUB_ADMIN",
+  "managedHubId": "<LAGOS_HUB_ID>"
+}
+Promote another CUSTOMER to DELIVERY_AGENT:
+
+PATCH http://localhost:5000/api/users/<ANOTHER_CUSTOMER_ID>/role
+
+Headers: Authorization: Bearer <SUPER_ADMIN_TOKEN>, Content-Type: application/json
+
+Body:
+
+JSON
+{
+  "role": "DELIVERY_AGENT",
+  "agentHubId": "<LAGOS_HUB_ID>",
+  "vehicleTypes": ["MOTORCYCLE", "VAN"]
+}
+3. User Filtering & User Details Modal (GET /api/users & GET /api/users/:id)
+GET http://localhost:5000/api/users?role=HUB_ADMIN&page=1&limit=10 (with SUPER_ADMIN_TOKEN) -> Filters to Hub Admins with pagination metadata.
+
+GET http://localhost:5000/api/users/<USER_ID> -> Returns full profile details for the dashboard modal.
+
+4. Role-Scoped Paginated Shipments (GET /api/shipments)
+GET http://localhost:5000/api/shipments?page=1&limit=5&status=PENDING_PAYMENT
+
+Headers: Authorization: Bearer <ANY_ROLE_TOKEN>
+
+Expected: Returns only shipments relevant to that user's role (senderId/email for Customer/Merchant, assigned driver/agent for Delivery Agent, origin/destination hub for Hub Admin, or all for Super Admin), plus pagination info.
+
+5. Pricing Algorithm Update & Super Admin Stats
+PATCH http://localhost:5000/api/admin/pricing (with SUPER_ADMIN_TOKEN):
+
+JSON
+{
+  "baseFee": 2000,
+  "perKgRate": 300,
+  "perKmRate": 60
+}
+GET http://localhost:5000/api/admin/stats (with SUPER_ADMIN_TOKEN) -> Returns total shipments, delivered count, total NGN revenue from PAID shipments, user counts by role, and active hub count.
+
+
+
+---------- FT-5 
+
+How to Test Cloudinary Avatar Upload
+Open Postman (or Thunder Client).
+
+Set Method & URL to: PATCH http://localhost:5000/api/users/avatar
+
+Under Headers, add:
+
+Authorization: Bearer <ANY_USER_JWT_TOKEN>
+(Do not manually set Content-Type: application/json; Postman will automatically set multipart/form-data with the boundary.)
+
+Go to Body -> form-data:
+
+Key: avatar (hover over the Key field and change the dropdown from Text to File)
+
+Value: Select any .jpg, .png, or .webp photo from your computer.
+
+Click Send.
+
+Expected Result:
+
+Returns 200 OK with data.avatarUrl pointing to [https://res.cloudinary.com/](https://res.cloudinary.com/)<your-cloud-name>/image/upload/...
+
+Calling GET /api/auth/me or inspecting the User table in Prisma Studio confirms avatarUrl is saved in PostgreSQL.

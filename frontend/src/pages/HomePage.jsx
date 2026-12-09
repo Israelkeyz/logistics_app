@@ -5,6 +5,8 @@ import { ArrowRight, ShieldCheck, Truck, MapPin, Store } from "lucide-react";
 import EstimateCalculator from "../components/home/EstimateCalculator";
 import api from "../services/api";
 
+import heroImg from "../assets/heroLogistics.jpg";
+
 export default function HomePage() {
   const { data: hubs = [] } = useQuery({
     queryKey: ["dispatchHubs"],
@@ -17,8 +19,21 @@ export default function HomePage() {
   return (
     <div>
       {/* Hero Section */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-20">
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+      <section className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-20">
+        {/* Hero Image */}
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          style={{
+            backgroundImage: `url(${heroImg})`, // ← change this URL
+          }}
+        />
+        {/* Gradient Overlay (keeps the dark brand look) */}
+        {/* <div className="absolute inset-0 bg-gradient-to-br from-brand-950/90 via-brand-900/85 to-ink-950/90" /> */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-br from-white via-white/96 to-brand-50 transition-colors duration-300 dark:from-slate-950/92 dark:via-slate-900/82 dark:to-slate-900/98"
+        />
+        <div className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <span className="inline-flex items-center gap-2 rounded-full bg-brand-100 px-3.5 py-1 text-xs font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-500">
               Nationwide Dispatch Across Nigeria

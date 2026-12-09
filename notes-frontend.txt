@@ -1,0 +1,267 @@
+------------ FRONTEND PHASES (PHASE 4–6) -----------------
+
+
+-- PHASE 4: React Frontend Setup, Tailwind v4 @theme Night Mode, 
+  Public Home Page, Estimate Calculator Widget, and Live 
+  Waybill Tracking Page.
+
+- Key Details 
+- Latest React + Vite + Tailwind CSS v4 (using @import "tailwindcss"; 
+  and @theme in src/index.css for custom color tokens).
+- Class-based Night Mode (@custom-variant dark 
+  (&:where(.dark, .dark *));) persisted to localStorage and
+  explicitly styled across all layouts, cards, and 
+  form inputs/selects so dark mode looks crisp everywhere.
+- TanStack Query v5 (@tanstack/react-query) configured at 
+  the root of the app.
+- Mobile-first responsive layouts:
+-   MainLayout.jsx: Navbar + Page Content + Footer 
+    (for public pages like Home & Track Package).
+-   DashboardLayout.jsx: Navbar + Dashboard Content only 
+    (for user dashboards—no footer, ready for Phase 5).
+- Smart Navbar: Links to Home, Track Package, a Night Mode 
+  toggle, and a User Profile Avatar/Icon that switches 
+  directly into the user's dashboard (or opens Login/Register 
+  if signed out).
+- Home Page (HomePage.jsx): Hero section, active Dispatch Hubs 
+  showcase, and an interactive Shipping Cost Estimate Widget 
+  connected to POST /api/shipments/estimate and 
+  GET /api/hubs (clearly noting that hub discounts up 
+  to 40% may apply at the station).
+- Waybill Tracking Page (TrackingPage.jsx): Public tracking 
+  interface connected to GET /api/shipments/track/:trackingCode 
+  with a visual step-by-step shipment timeline.
+
+- File Structure 
+frontend/
+├── index.html
+├── package.json
+├── vite.config.js
+├── .env
+└── src/
+    ├── main.jsx
+    ├── index.css
+    ├── App.jsx
+    ├── services/
+    │   └── api.js
+    ├── context/
+    │   ├── ThemeContext.jsx
+    │   └── AuthContext.jsx
+    ├── components/
+    │   ├── common/
+    │   │   ├── Navbar.jsx
+    │   │   └── Footer.jsx
+    │   └── home/
+    │       └── EstimateCalculator.jsx
+    ├── layouts/
+    │   ├── MainLayout.jsx
+    │   └── DashboardLayout.jsx
+    └── pages/
+        ├── HomePage.jsx
+        └── TrackingPage.jsx
+
+-- Step 1: Initialize React Project & Install Latest Packages
+- npm create vite@latest frontend -- --template react
+- cd frontend
+- Install the latest Tailwind CSS v4 Vite plugin, React Router v7, 
+  TanStack Query v5, Axios, and Lucide React (clean, lightweight icons):
+- npm install tailwindcss @tailwindcss/vite react-router-dom @tanstack/react-query axios lucide-react
+- Create a .env file at the root of frontend/
+- VITE_API_BASE_URL=http://localhost:5000/api
+
+-- Step 2: Configure Vite 
+- Update vite.config.js to register @tailwindcss/vite
+- Update --> frontend/vite.config.js
+
+-- Step 3: Configure Tailwind v4 @theme & Night Mode 
+- Replace src/index.css with Tailwind v4's @import 
+  "tailwindcss";, @custom-variant dark, custom color tokens 
+  inside @theme, and base form styling so light and dark modes 
+  apply cleanly across every input, select, and textarea
+- --> src/index.css
+
+-- Step 4: Create API Client 
+- --> src/services/api.js
+- Create src/services/api.js using Axios with automatic 
+  Bearer token injection
+
+-- Step 5: Create Theme & Auth Contexts
+- 1. Night Mode Context 
+  --> src/context/ThemeContext.jsx
+- 2. Authentication Context 
+  --> src/context/AuthContext.jsx
+  Loads the current user from /api/auth/me if a token exists 
+  so the Navbar user icon knows whether to navigate to /dashboard or /login
+
+-- Step 6: Build Navbar & Footer Components
+- 1. Responsive Navbar 
+- Includes navigation links (Home, Track Package), Night Mode 
+  toggle, and a User Profile Avatar/Icon that switches directly 
+  into /dashboard when logged in (or /login when logged out), 
+  plus a mobile hamburger menu
+  --> src/components/common/Navbar.jsx
+- 2. Footer Component --> src/components/common/Footer.jsx
+
+-- Step 7: Create Layout Wrappers (MainLayout.jsx & DashboardLayout.jsx)
+- 1. Public Layout --> src/layouts/MainLayout.jsx
+  Has Navbar + Content + Footer
+- 2. Dashboard Layout --> src/layouts/DashboardLayout.jsx
+  Has Navbar + Dashboard Content ONLY (no Footer)
+
+-- Step 8: Build Shipping Estimate Calculator Widget 
+- --> src/components/home/EstimateCalculator.jsx
+- Uses TanStack Query (useQuery & useMutation) to fetch active 
+  Dispatch Hubs (GET /api/hubs) and calculate temporary shipping 
+  estimates (POST /api/shipments/estimate), clearly displaying 
+  the breakdown and reminding customers that discounts up to 40% can be applied at the hub 
+
+-- Step 9: Build Public Pages (HomePage.jsx & TrackingPage.jsx)
+- 1. Home Page --> src/pages/HomePage.jsx
+- 2. Waybill Tracking Page 
+- --> src/pages/TrackingPage.jsx
+  Allows anyone (logged in or guest) to enter a tracking code (TRK-XXXXXXX) and inspect real-time 
+  shipment status, route hubs, payment status, and a visual progress stepper
+
+-- Step 10: Wire Up src/App.jsx and src/main.jsx
+- 1. Update --> src/App.jsx
+- Sets up routes for MainLayout (Home & Track) and DashboardLayout 
+  (placeholder route ready for Phase 5 authentication and 
+  role-based dashboards)
+- 2. --> src/main.jsx
+  Wraps the app in QueryClientProvider (TanStack Query v5), 
+  ThemeProvider, and AuthProvider
+
+-- PHASE 5: Authentication Pages, Protected Route Guard, 
+  Shared Dashboard Primitives, and Multi-Role Dashboards 
+  (Customer, Merchant, Delivery Agent, and Hub Admin)
+
+- Pages to build:
+- 1. Authentication Pages:
+- LoginPage.jsx: Signs in any of the 5 user roles and 
+  routes to /dashboard.
+- RegisterPage.jsx: Allows public registration as either 
+  Customer or E-Commerce Merchant (remembering that Delivery 
+  Agents and Hub Admins register as Customers first and are 
+  upgraded by admins).
+- PaymentVerifyPage.jsx: Callback page (/payment/verify) that 
+  automatically verifies Paystack online payments 
+  (GET /api/shipments/pay/verify/:reference) when Paystack 
+  redirects back.
+
+- 2. Shared Dashboard Components (src/components/dashboard/)
+- Modal.jsx: Accessible, dark-mode-ready modal used for User 
+  Details Inspection (clicking any user row opens their full 
+  details), Waybill Receipt / Download, and Driver Assignments.
+- ProfileSettingsTab.jsx: Shared profile tab across all roles 
+  allowing users to update their name/phone, upload their 
+  Cloudinary avatar, and (for DELIVERY_AGENTs) toggle their 
+  available Vehicle Types (MOTORCYCLE, VAN, CAR, TRUCK), while 
+  strictly preventing role or hub self-modification.
+- UserDetailsModal.jsx: Fetches GET /api/users/:id via TanStack 
+  Query and renders full user info in a modal when clicked.
+
+- 3. Role-Specific Dashboards
+- CustomerDashboard.jsx: 
+  Tabs for My Shipments (with "Pay Now with Paystack" button 
+  for PENDING_PAYMENT shipments generated at the hub + tracking 
+  links) and Profile & Avatar.
+- MerchantDashboard.jsx: Tailored for e-commerce merchants 
+  with KPI Cards (Total Shipments, Total Logistics Spend, 
+  Delivered Rate, Pending Payments), Merchant Shipments Table 
+  (paginated + searchable + Paystack checkout), Quick Cost 
+  Estimator, and Profile & Avatar.
+- AgentDashboard.jsx: Tabs for Assigned Deliveries (showing 
+  linehaul vs. last-mile tasks, recipient contact info when
+  assigned to last-mile, and an interactive 6-Digit Delivery 
+  PIN Verification input) and Profile & Vehicles.
+- HubAdminDashboard.jsx: 
+  Tabs for:
+- Hub Shipments (paginated + filtered by status/search, with 
+  Mark Offline Paid (Cash/POS), Assign Linehaul Driver, Confirm 
+  Arrival at Point B, Assign Last-Mile Agent, and View/Print 
+  Waybill Receipt).
+- Generate Waybill (full form with Hub Discount selector 0%, 
+  10%, 20%, 30%, 40%, home delivery fee, and auto-linked 
+  customer email).
+- Agents & Users (paginated + name filter, click any user 
+  to inspect in User Details Modal, and promote a CUSTOMER 
+  to DELIVERY_AGENT).
+- My Profile.
+
+- Phase 5 File Structure Additions & Updates
+frontend/src/
+├── components/
+│   ├── common/
+│   │   ├── Modal.jsx                 # NEW: Reusable dark-mode modal
+│   │   └── ProtectedRoute.jsx        # NEW: Auth guard for /dashboard
+│   └── dashboard/
+│       ├── ProfileSettingsTab.jsx    # NEW: Shared profile, Cloudinary avatar & agent vehicles
+│       ├── UserDetailsModal.jsx      # NEW: Full user info modal on click
+│       └── WaybillReceiptModal.jsx   # NEW: View & print/download generated waybill
+├── pages/
+│   ├── LoginPage.jsx                 # NEW: User login
+│   ├── RegisterPage.jsx              # NEW: Customer / Merchant registration
+│   ├── PaymentVerifyPage.jsx         # NEW: Paystack redirect verification handler
+│   └── dashboard/
+│       ├── DashboardRouter.jsx       # NEW: Routes user to their role's dashboard
+│       ├── CustomerDashboard.jsx     # NEW: Customer tabs & online payment
+│       ├── MerchantDashboard.jsx     # NEW: Merchant KPIs, shipments, estimator & profile
+│       ├── AgentDashboard.jsx        # NEW: Agent tasks, 6-digit PIN entry & vehicle types
+│       └── HubAdminDashboard.jsx     # NEW: Hub shipments, waybill creator, agent promotion & profile
+└── App.jsx                           # UPDATED: Wire up auth pages & DashboardRouter
+
+-- Step 1: Create Reusable Modal & Protected Route Guard
+- 1. --> src/components/common/Modal.jsx
+- - Reusable accessible modal with Night Mode support
+- 2. src/components/common/ProtectedRoute.jsx
+- Guards authenticated dashboard routes
+
+-- Step 2: Create Authentication & Paystack Callback Pages
+- 1. --> src/pages/LoginPage.jsx
+- Login form for all 5 user roles
+- 2. --> src/pages/RegisterPage.jsx
+- Supports registering as Customer or E-Commerce Merchant
+- 3. --> src/pages/PaymentVerifyPage.jsx
+- Handles Paystack return redirects (/payment/verify?reference=...)
+
+-- Step 3: Create Shared Dashboard Components
+1. Profile, Cloudinary Avatar & Agent Vehicle Settings 
+- --> src/components/dashboard/ProfileSettingsTab.jsx
+- - Shared profile, Cloudinary avatar & agent vehicle editor
+2. User Details Modal 
+- -->src/components/dashboard/UserDetailsModal.jsx
+- Opens full user profile information when an admin clicks 
+  any user in the dashboard
+3. Waybill Receipt & Print/Download Modal 
+- --> src/components/dashboard/WaybillReceiptModal.jsx
+- Allows Hub Admins to view and print/download any generated 
+  waybill receipt
+
+-- Step 4: Build Role-Specific Dashboards
+1. Customer Dashboard 
+- --> src/pages/dashboard/CustomerDashboard.jsx
+Tabs: 
+- My Shipments (including Paystack "Pay Online" button when 
+  paymentStatus === "PENDING") and Profile Settings
+2. Merchant Dashboard 
+- --> src/pages/dashboard/MerchantDashboard.jsx
+- Includes Merchant Analytics Cards (total orders dispatched, 
+  total spend, delivered vs. pending payment), Shipments 
+  Table (with Paystack payment), Quick Rate Estimator, and 
+  Store Profile
+3. Delivery Agent Dashboard 
+- --> src/pages/dashboard/AgentDashboard.jsx
+Tabs: Assigned Deliveries (with recipient details shown ONLY for last-mile tasks and a 6-Digit Release Code Verification form) 
+  and Profile & Vehicles
+4. Hub Admin Dashboard 
+- --> src/pages/dashboard/HubAdminDashboard.jsx
+- Includes all 4 tabs: Hub Shipments (paginated + filtered + offline payment + driver assignment + arrival confirmation + receipt modal), 
+  Generate Waybill (with 0–40% hub discount & home delivery fee), 
+  Agents & Users (paginated + name filter + click-to-open User Details Modal + promote Customer to Delivery Agent), 
+  and My Profile
+
+-- Step 5: Create Role Router & Update src/App.jsx
+1. Create --> src/pages/dashboard/DashboardRouter.jsx
+- Automatically renders the matching dashboard for the logged-in 
+  user's role (SUPER_ADMIN gets a temporary placeholder until Phase 6)
+- Update src/App.jsx
