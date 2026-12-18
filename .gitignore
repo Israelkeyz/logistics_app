@@ -1,3 +1,5 @@
 node_modules/
 .env*
-.txt*
+runningTests.txt
+notes-backend.txt
+notes-frontend.txt
